@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DriveNote — Free Notepad for Google Drive</title>
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Google Identity Services & API Loader -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Toolbar -->
+    <header class="toolbar">
+      <div class="toolbar-left">
+        <div class="brand" title="DriveNote">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+            <line x1="10" y1="9" x2="8" y2="9"></line>
+          </svg>
+          <span class="brand-name">DriveNote</span>
+        </div>
+
+        <div class="divider"></div>
+
+        <button id="btnNew" class="btn" title="New file (Ctrl+N)">New</button>
+        <button id="btnOpenLocal" class="btn" title="Open from computer (Ctrl+O)">Open Local</button>
+        <button id="btnOpenDrive" class="btn" title="Open from Google Drive">Open Drive</button>
+        <button id="btnSave" class="btn btn-primary" title="Save (Ctrl+S)">Save</button>
+        <button id="btnSaveAs" class="btn" title="Save As / Download">Save As</button>
+      </div>
+
+      <div class="toolbar-center">
+        <input id="fileNameInput" class="filename-input" type="text" value="untitled.txt" aria-label="File name" title="Click to rename file" />
+        <span id="dirtyBadge" class="dirty-badge hidden" title="Unsaved changes">●</span>
+        <span id="sourceBadge" class="source-badge" title="Current file location">Local</span>
+      </div>
+
+      <div class="toolbar-right">
+        <button id="btnFind" class="btn btn-icon" title="Find & Replace (Ctrl+F)" aria-label="Find and replace">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </button>
+        <button id="btnWrap" class="btn btn-icon active" title="Toggle word wrap" aria-label="Toggle word wrap">Wrap</button>
+        <button id="btnFont" class="btn btn-icon" title="Toggle monospace / sans font" aria-label="Toggle font">Mono</button>
+        <button id="btnFontDown" class="btn btn-icon" title="Decrease font size" aria-label="Decrease font size">A-</button>
+        <button id="btnFontUp" class="btn btn-icon" title="Increase font size" aria-label="Increase font size">A+</button>
+        <button id="btnTheme" class="btn btn-icon" title="Toggle dark/light theme" aria-label="Toggle theme">🌙</button>
+
+        <div class="divider"></div>
+
+        <button id="btnSettings" class="btn btn-icon" title="Google Drive OAuth Settings" aria-label="Settings">⚙</button>
+        <button id="btnAuth" class="btn btn-google" title="Sign in with Google Drive">Sign in</button>
+      </div>
+    </header>
+
+    <!-- Find & Replace Bar -->
+    <div id="findBar" class="find-bar hidden">
+      <input id="findInput" type="text" placeholder="Find..." aria-label="Find text" />
+      <input id="replaceInput" type="text" placeholder="Replace with..." aria-label="Replace text" />
+      <label class="checkbox-label"><input id="findCase" type="checkbox" /> Aa</label>
+      <button id="btnFindPrev" class="btn btn-sm" title="Previous match">↑</button>
+      <button id="btnFindNext" class="btn btn-sm" title="Next match">↓</button>
+      <button id="btnReplaceOne" class="btn btn-sm">Replace</button>
+      <button id="btnReplaceAll" class="btn btn-sm">All</button>
+      <span id="findCount" class="find-count"></span>
+      <button id="btnFindClose" class="btn btn-sm btn-icon" title="Close (Esc)">✕</button>
+    </div>
+
+    <!-- Main Editor Area -->
+    <main class="editor-wrapper" id="dropZone">
+      <textarea
+        id="editor"
+        class="editor mono"
+        spellcheck="true"
+        placeholder="Start typing, open a local file, drag &amp; drop a text file here, or sign in with Google Drive..."
+        aria-label="Text editor"
+      ></textarea>
+      <div id="dropOverlay" class="drop-overlay hidden">Drop text file to open</div>
+    </main>
+
+    <!-- Status Bar -->
+    <footer class="statusbar">
+      <div class="status-left">
+        <span id="statusMessage">Ready</span>
+      </div>
+      <div class="status-right">
+        <span id="statusCursor">Ln 1, Col 1</span>
+        <span class="status-sep">|</span>
+        <span id="statusWords">0 words</span>
+        <span class="status-sep">|</span>
+        <span id="statusChars">0 chars</span>
+        <span class="status-sep">|</span>
+        <span id="statusFont">14px</span>
+        <span class="status-sep">|</span>
+        <span>UTF-8</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Hidden Local File Input -->
+  <input id="localFileInput" type="file" accept=".txt,.md,.markdown,.csv,.json,.log,.xml,.yaml,.yml,.ini,.cfg,.js,.ts,.html,.css,.py,.sh,.sql,text/*" hidden />
+
+  <!-- Google Drive File Browser Modal -->
+  <div id="driveModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="driveModalTitle">
+    <div class="modal-backdrop" data-close="driveModal"></div>
+    <div class="modal-content modal-lg">
+      <div class="modal-header">
+        <h2 id="driveModalTitle">Open from Google Drive</h2>
+        <button class="btn btn-sm btn-icon" data-close="driveModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-toolbar">
+        <input id="driveSearchInput" type="text" placeholder="Search text files in Google Drive..." />
+        <button id="btnDriveSearch" class="btn btn-sm">Search</button>
+        <button id="btnDriveRefresh" class="btn btn-sm">Refresh</button>
+      </div>
+      <div id="driveFileList" class="file-list">
+        <div class="empty-state">Sign in and click Refresh to load your files.</div>
+      </div>
+      <div class="modal-footer">
+        <span id="driveListStatus" class="muted"></span>
+        <button class="btn" data-close="driveModal">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Drive Save As Modal -->
+  <div id="saveAsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="saveAsModalTitle">
+    <div class="modal-backdrop" data-close="saveAsModal"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="saveAsModalTitle">Save As</h2>
+        <button class="btn btn-sm btn-icon" data-close="saveAsModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span>File name</span>
+          <input id="saveAsNameInput" type="text" placeholder="notes.txt" />
+        </label>
+        <div class="save-as-actions">
+          <button id="btnSaveAsDrive" class="btn btn-primary">Save new copy to Google Drive</button>
+          <button id="btnDownloadLocal" class="btn">Download to computer</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span class="muted">Tip: To save directly over an open Drive file, just press Ctrl+S.</span>
+        <button class="btn" data-close="saveAsModal">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-backdrop" data-close="settingsModal"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="settingsModalTitle">Google Drive Setup</h2>
+        <button class="btn btn-sm btn-icon" data-close="settingsModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="help-text">
+          DriveNote runs 100% in your browser with no backend server. To connect your own Google Drive, paste your free Google Cloud OAuth 2.0 <strong>Client ID</strong> below (stored only in your browser's localStorage).
+        </p>
+        <label class="field">
+          <span>Google OAuth Client ID</span>
+          <input id="clientIdInput" type="text" placeholder="1234567890-abcdef.apps.googleusercontent.com" />
+        </label>
+        <p class="help-text small">
+          Required OAuth scope: <code>https://www.googleapis.com/auth/drive</code> (or edit <code>drive.js</code> to use <code>drive.file</code> for stricter access). Add this site's origin (<code id="currentOrigin"></code>) to <strong>Authorized JavaScript origins</strong> in Google Cloud Console.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button id="btnClearClientId" class="btn">Clear</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" data-close="settingsModal">Cancel</button>
+          <button id="btnSaveSettings" class="btn btn-primary">Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="drive.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
