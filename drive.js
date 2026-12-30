@@ -5,6 +5,7 @@
  */
 const DriveAPI = (() => {
   const STORAGE_KEY_CLIENT_ID = 'drivenote.googleClientId';
+  const DEFAULT_CLIENT_ID = '583172643854-eq0r4m69erhs8phvp90313g9gbc8sibd.apps.googleusercontent.com';
   // Use 'drive' to browse/edit all existing text files in Drive.
   // Use 'drive.install' so Google Drive adds DriveNote to your "Open with" menu.
   // For stricter access (only files created/opened by this app), replace
@@ -18,7 +19,7 @@ const DriveAPI = (() => {
   let tokenExpiresAt = 0;
 
   function getClientId() {
-    return (localStorage.getItem(STORAGE_KEY_CLIENT_ID) || '').trim();
+    return (localStorage.getItem(STORAGE_KEY_CLIENT_ID) || DEFAULT_CLIENT_ID).trim();
   }
 
   function setClientId(clientId) {
