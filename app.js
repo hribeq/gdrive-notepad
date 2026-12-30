@@ -492,7 +492,7 @@
       return;
     }
     try {
-      await DriveAPI.signIn('select_account');
+      await DriveAPI.signIn('');
       updateAuthButton();
       if (state.pendingDriveFileId) {
         const pendingId = state.pendingDriveFileId;
@@ -654,17 +654,14 @@
   const driveState = DriveAPI.getDriveOpenState();
   if (driveState?.ids?.length && DriveAPI.getClientId()) {
     const fileId = driveState.ids[0];
-    state.pendingDriveFileId = fileId;
-    setStatus('Ready to open file from Google Drive — click "Sign in" to continue.');
-    showToast('Click "Sign in" to open your Google Drive file', 5000);
-    btnAuth.classList.add('btn-primary');
-    // Try opening automatically once GIS finishes loading (works if popup isn't blocked)
-    DriveAPI.waitForGIS().then(() => {
-      if (state.pendingDriveFileId === fileId && DriveAPI.isSignedIn()) {
-        state.pendingDriveFileId = null;
-        btnAuth.classList.remove('btn-primary');
-        openDriveFile(fileId);
-      }
-    }).catch(() => {});
+    if (DriveAPI.isSignedIn()) {
+      // Already authenticated from cached token — open immediately!
+      openDriveFile(fileId);
+    } else {
+      state.pendingDriveFileId = fileId;
+      setStatus('Ready to open file from Google Drive — click "Sign in" to continue.');
+      showToast('Click "Sign in" to open your Google Drive file', 5000);
+      btnAuth.classList.add('btn-primary');
+    }
   }
 })();

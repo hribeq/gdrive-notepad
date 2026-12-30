@@ -5,6 +5,7 @@
  */
 const DriveAPI = (() => {
   const STORAGE_KEY_CLIENT_ID = 'drivenote.googleClientId';
+  const STORAGE_KEY_TOKEN = 'drivenote.googleToken';
   const DEFAULT_CLIENT_ID = '806876787354-9q2pmlvdbiq1ak0go35dg5reuinjriin.apps.googleusercontent.com';
   // Use 'drive' to browse/edit all existing text files in Drive.
   // Use 'drive.install' so Google Drive adds DriveNote to your "Open with" menu.
@@ -17,6 +18,41 @@ const DriveAPI = (() => {
   let tokenClient = null;
   let accessToken = null;
   let tokenExpiresAt = 0;
+
+  // Restore cached token across tabs/reloads if still valid
+  function loadStoredToken() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_TOKEN);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed?.accessToken && Number(parsed.expiresAt) > Date.now() + 10_000) {
+        accessToken = parsed.accessToken;
+        tokenExpiresAt = Number(parsed.expiresAt);
+      } else {
+        localStorage.removeItem(STORAGE_KEY_TOKEN);
+      }
+    } catch (_) {
+      localStorage.removeItem(STORAGE_KEY_TOKEN);
+    }
+  }
+
+  function saveStoredToken(token, expiresAt) {
+    accessToken = token;
+    tokenExpiresAt = expiresAt;
+    try {
+      localStorage.setItem(STORAGE_KEY_TOKEN, JSON.stringify({ accessToken: token, expiresAt }));
+    } catch (_) {}
+  }
+
+  function clearStoredToken() {
+    accessToken = null;
+    tokenExpiresAt = 0;
+    try {
+      localStorage.removeItem(STORAGE_KEY_TOKEN);
+    } catch (_) {}
+  }
+
+  loadStoredToken();
 
   function getClientId() {
     return (localStorage.getItem(STORAGE_KEY_CLIENT_ID) || DEFAULT_CLIENT_ID).trim();
@@ -82,8 +118,8 @@ const DriveAPI = (() => {
             reject(new Error(resp.error_description || resp.error));
             return;
           }
-          accessToken = resp.access_token;
-          tokenExpiresAt = Date.now() + Number(resp.expires_in || 3600) * 1000;
+          const expiresAt = Date.now() + Number(resp.expires_in || 3600) * 1000;
+          saveStoredToken(resp.access_token, expiresAt);
           resolve(accessToken);
         };
         client.error_callback = (err) => {
@@ -100,8 +136,7 @@ const DriveAPI = (() => {
     if (accessToken && window.google?.accounts?.oauth2) {
       window.google.accounts.oauth2.revoke(accessToken, () => {});
     }
-    accessToken = null;
-    tokenExpiresAt = 0;
+    clearStoredToken();
   }
 
   async function apiFetch(url, options = {}) {
@@ -112,8 +147,7 @@ const DriveAPI = (() => {
     headers.set('Authorization', `Bearer ${accessToken}`);
     const res = await fetch(url, { ...options, headers });
     if (res.status === 401) {
-      accessToken = null;
-      tokenExpiresAt = 0;
+      clearStoredToken();
       throw new Error('Session expired. Please sign in again.');
     }
     if (!res.ok) {
