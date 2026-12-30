@@ -5,6 +5,7 @@
   const state = {
     driveFileId: null,
     driveMimeType: null,
+    pendingDriveFileId: null,
     fileName: 'untitled.txt',
     isDirty: false,
     fontSize: 14,
@@ -493,8 +494,15 @@
     try {
       await DriveAPI.signIn('select_account');
       updateAuthButton();
-      showToast('Signed in to Google Drive');
-      setStatus('Connected to Google Drive');
+      if (state.pendingDriveFileId) {
+        const pendingId = state.pendingDriveFileId;
+        state.pendingDriveFileId = null;
+        btnAuth.classList.remove('btn-primary');
+        await openDriveFile(pendingId);
+      } else {
+        showToast('Signed in to Google Drive');
+        setStatus('Connected to Google Drive');
+      }
     } catch (err) {
       if (err.message === 'MISSING_CLIENT_ID') {
         openSettingsModal();
@@ -645,6 +653,18 @@
   // Check if launched via Google Drive "Open with" (?state={"ids":[...]})
   const driveState = DriveAPI.getDriveOpenState();
   if (driveState?.ids?.length && DriveAPI.getClientId()) {
-    openDriveFile(driveState.ids[0]);
+    const fileId = driveState.ids[0];
+    state.pendingDriveFileId = fileId;
+    setStatus('Ready to open file from Google Drive — click "Sign in" to continue.');
+    showToast('Click "Sign in" to open your Google Drive file', 5000);
+    btnAuth.classList.add('btn-primary');
+    // Try opening automatically once GIS finishes loading (works if popup isn't blocked)
+    DriveAPI.waitForGIS().then(() => {
+      if (state.pendingDriveFileId === fileId && DriveAPI.isSignedIn()) {
+        state.pendingDriveFileId = null;
+        btnAuth.classList.remove('btn-primary');
+        openDriveFile(fileId);
+      }
+    }).catch(() => {});
   }
 })();

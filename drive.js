@@ -36,6 +36,24 @@ const DriveAPI = (() => {
     return Boolean(accessToken && Date.now() < tokenExpiresAt - 10_000);
   }
 
+  function waitForGIS(timeoutMs = 10000) {
+    if (window.google?.accounts?.oauth2) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve, reject) => {
+      const start = Date.now();
+      const timer = setInterval(() => {
+        if (window.google?.accounts?.oauth2) {
+          clearInterval(timer);
+          resolve();
+        } else if (Date.now() - start >= timeoutMs) {
+          clearInterval(timer);
+          reject(new Error('Google Identity Services script failed to load. Check your internet connection or ad blocker.'));
+        }
+      }, 100);
+    });
+  }
+
   function ensureTokenClient(clientId) {
     if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
       throw new Error('Google Identity Services script has not loaded yet. Check your internet connection.');
@@ -50,11 +68,12 @@ const DriveAPI = (() => {
     return tokenClient;
   }
 
-  function signIn(prompt = '') {
+  async function signIn(prompt = '') {
     const clientId = getClientId();
     if (!clientId) {
-      return Promise.reject(new Error('MISSING_CLIENT_ID'));
+      throw new Error('MISSING_CLIENT_ID');
     }
+    await waitForGIS();
     return new Promise((resolve, reject) => {
       try {
         const client = ensureTokenClient(clientId);
@@ -234,6 +253,7 @@ const DriveAPI = (() => {
     getClientId,
     setClientId,
     isSignedIn,
+    waitForGIS,
     signIn,
     signOut,
     listTextFiles,
