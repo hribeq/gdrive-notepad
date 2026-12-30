@@ -5,7 +5,7 @@
  */
 const DriveAPI = (() => {
   const STORAGE_KEY_CLIENT_ID = 'drivenote.googleClientId';
-  const DEFAULT_CLIENT_ID = '583172643854-eq0r4m69erhs8phvp90313g9gbc8sibd.apps.googleusercontent.com';
+  const DEFAULT_CLIENT_ID = '806876787354-9q2pmlvdbiq1ak0go35dg5reuinjriin.apps.googleusercontent.com';
   // Use 'drive' to browse/edit all existing text files in Drive.
   // Use 'drive.install' so Google Drive adds DriveNote to your "Open with" menu.
   // For stricter access (only files created/opened by this app), replace
